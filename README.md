@@ -39,6 +39,7 @@ exactly as before.
 | Requests waiting for a slot | `… · 1 queued` |
 | Model loading (sleep / auto-load) | `waking model` (toggle: `show_waking`) |
 | Engine cannot be read | `basalt unreachable` |
+| Plugin not enabled for the focused agent's profile | chip hides (no frozen stale state) |
 
 The hover tooltip carries the detail: per-slot state, tok/s, generated / max
 tokens (or prefill progress while prefilling), context usage, plus queue
@@ -199,7 +200,11 @@ prompt cache doing its job.
 - **Cross-machine desktop.** The desktop app polls the gateway it is connected
   to; verify the chip appears when the app connects to a remote gateway. If it
   does not, check that the plugin is enabled on the gateway side and that the
-  desktop half was reloaded.
+  desktop half was reloaded. The host scopes plugin REST calls to the *focused
+  agent's* profile, so a profile without the plugin in `plugins.enabled` makes
+  the chip's polls fail — after ~3 consecutive failures the chip hides rather
+  than freezing on its last known state. Enable the plugin on that profile if
+  you want the chip to keep showing there.
 - Basalt releases roughly weekly with breaking flag changes; this plugin reads
   only stable status endpoints (`/status`, `/v1/status`, `/slots`).
 
