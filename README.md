@@ -104,12 +104,17 @@ directory is the desktop half.
 - **Same machine** (desktop app reads the same Hermes home as the gateway):
   nothing extra — `hermes plugins install` auto-adopts the desktop half into
   `<hermes home>/desktop-plugins/basalt-status/`.
-- **Split machine** (e.g. desktop app on Windows, gateway on a server): copy
-  `desktop/plugin.js` to the desktop app's Hermes home:
-  `<hermes home>/desktop-plugins/basalt-status/plugin.js` (the folder name must
-  match the plugin id). The app watches that folder and hot-loads the file;
-  "Reload desktop plugins" from the app's ⌘K menu is the fallback if it does
-  not appear. `hermes doctor` prints the active home if unsure.
+- **Split machine** (e.g. desktop app on Windows, gateway on a server): run the
+  same install on the desktop machine too — `hermes plugins install
+  RealYHD/hermes-basalt-status` (needs the Hermes CLI there; the agent half
+  lands inert unless enabled on that machine as well). The unified package
+  auto-adopts the desktop half into that machine's
+  `<hermes home>/desktop-plugins/basalt-status/`; re-run the install after
+  repository updates to refresh it. CLI-free fallback: copy `desktop/plugin.js`
+  to `<hermes home>/desktop-plugins/basalt-status/plugin.js` (the folder name
+  must match the plugin id). The app watches that folder and hot-loads the
+  file; "Reload desktop plugins" from the app's ⌘K menu is the fallback if it
+  does not appear. `hermes doctor` prints the active home if unsure.
 
 Whichever machine the app runs on, check **Settings → Plugins** after
 installing: the desktop half has a per-device enable toggle there, separate
