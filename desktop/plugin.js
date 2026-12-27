@@ -35,6 +35,10 @@ import { jsx } from 'react/jsx-runtime'
 
 const ID = 'basalt-status'
 const POLL_MS = 1000
+// Consecutive failed polls before the chip hides (see StatusChip): at the
+// 1 s interval this is ~3 s of failing — long enough to ride out a blip,
+// short enough that a disabled/unmounted backend does not linger stale.
+const HIDE_AFTER_ERRORS = 3
 
 function fmtNum(n) {
   const v = Number(n || 0)
@@ -118,7 +122,7 @@ function StatusChip({ rest }) {
   // Persistent monitor: poll always. The backend de-duplicates engine reads,
   // so idle polling is not a load on the engine. The readout is engine-wide,
   // not per-session — one query serves every focused session and every tab.
-  const { data } = useQuery({
+  const { data, isError, errorUpdateCount } = useQuery({
     queryKey: [ID, 'engine-state'],
     queryFn: () => rest('/state'),
     enabled: true,
@@ -128,6 +132,13 @@ function StatusChip({ rest }) {
   })
 
   if (!data) return null
+  // The host scopes plugin REST to the FOCUSED agent's profile. When that
+  // profile has the plugin disabled, the route fails — and react-query would
+  // otherwise keep the last successful payload on screen forever (a frozen
+  // chip). Hide after a few consecutive failures instead; one blip should
+  // not flicker the chip away. A reachable backend reporting a dead engine
+  // is NOT a query error — that still renders "basalt unreachable".
+  if (isError && errorUpdateCount >= HIDE_AFTER_ERRORS) return null
   const d = data.detail || {}
   const slots = Array.isArray(d.slots) ? d.slots : []
   const errors = Array.isArray(d.errors) ? d.errors : []

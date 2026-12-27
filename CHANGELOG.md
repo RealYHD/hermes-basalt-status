@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The chip no longer freezes on stale state when its backend is
+  unreachable for the focused agent.** The desktop host scopes plugin REST
+  calls to the focused agent's profile; when that profile has the plugin
+  disabled, every poll fails and react-query would keep the last successful
+  payload on screen indefinitely. After 3 consecutive failed polls (~3 s at
+  the 1 s interval) the chip now hides instead. A reachable backend whose
+  engine is down still renders `basalt unreachable` — that is not a query
+  error.
+
 ## [0.6.0] - 2026-12-26
 
 ### Changed
