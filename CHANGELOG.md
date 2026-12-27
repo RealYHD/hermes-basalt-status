@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
 ### Fixed
 
 - **The chip no longer freezes on stale state when its backend is
