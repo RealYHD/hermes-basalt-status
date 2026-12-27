@@ -109,8 +109,10 @@ directory is the desktop half.
   RealYHD/hermes-basalt-status` (needs the Hermes CLI there; the agent half
   lands inert unless enabled on that machine as well). The unified package
   auto-adopts the desktop half into that machine's
-  `<hermes home>/desktop-plugins/basalt-status/`; re-run the install after
-  repository updates to refresh it. CLI-free fallback: copy `desktop/plugin.js`
+  `<hermes home>/desktop-plugins/basalt-status/`; refresh after repository
+  updates with `hermes plugins update basalt-status` (a `--force` reinstall is
+  the fallback if the copy predates git-clone installs and has no `.git`).
+  CLI-free fallback: copy `desktop/plugin.js`
   to `<hermes home>/desktop-plugins/basalt-status/plugin.js` (the folder name
   must match the plugin id). The app watches that folder and hot-loads the
   file; "Reload desktop plugins" from the app's ⌘K menu is the fallback if it
