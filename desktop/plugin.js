@@ -21,7 +21,8 @@
  *
  * The agent side only stamps Basalt's native session header (session
  * affinity → warm K/V); this half is a dumb renderer. It never touches the
- * transcript, never edits Hermes source, and hides itself on any error.
+ * transcript, never edits Hermes source, and stays mounted (showing
+ * `basalt unreachable`) while its backend is down so polling can recover.
  *
  * Install: <hermes home>/desktop-plugins/basalt-status/plugin.js, or ship it
  * as the unified package half at <hermes home>/plugins/<id>/desktop/plugin.js.
@@ -35,10 +36,13 @@ import { jsx } from 'react/jsx-runtime'
 
 const ID = 'basalt-status'
 const POLL_MS = 1000
-// Consecutive failed polls before the chip hides (see StatusChip): at the
-// 1 s interval this is ~3 s of failing — long enough to ride out a blip,
-// short enough that a disabled/unmounted backend does not linger stale.
-const HIDE_AFTER_ERRORS = 3
+// Consecutive failed polls before stale data is replaced by the
+// `basalt unreachable` placeholder (see StatusChip): at the 1 s interval
+// this is ~3 s of failing — long enough to ride out a blip, short enough
+// that a disabled/unmounted backend does not linger stale. The chip is
+// never unmounted on failure; polling continues (see below) so it comes
+// back on its own when the backend/engine returns.
+const STALE_AFTER_ERRORS = 3
 
 function fmtNum(n) {
   const v = Number(n || 0)
@@ -127,18 +131,34 @@ function StatusChip({ rest }) {
     queryFn: () => rest('/state'),
     enabled: true,
     refetchInterval: POLL_MS,
+    // Critical: TanStack Query pauses `refetchInterval` after an error
+    // unless this is set. Without it, one failed poll (gateway / Basalt
+    // restarting) stops polling forever and the chip never comes back,
+    // even after the backend recovers. Keep polling in the background
+    // too, so a hidden window does not freeze the chip either.
+    continueRefetchIntervalOnError: true,
+    refetchIntervalInBackground: true,
     retry: 0,
     staleTime: 0,
   })
 
-  if (!data) return null
+  // Initial load only: nothing to render yet. Once a poll has failed we
+  // render the placeholder below instead of returning null, so the
+  // status-bar slot (and this polling component) stays mounted.
+  if (!data && !isError) return null
   // The host scopes plugin REST to the FOCUSED agent's profile. When that
-  // profile has the plugin disabled, the route fails — and react-query would
-  // otherwise keep the last successful payload on screen forever (a frozen
-  // chip). Hide after a few consecutive failures instead; one blip should
-  // not flicker the chip away. A reachable backend reporting a dead engine
-  // is NOT a query error — that still renders "basalt unreachable".
-  if (isError && errorUpdateCount >= HIDE_AFTER_ERRORS) return null
+  // profile has the plugin disabled, the route fails — and react-query
+  // would otherwise keep the last successful payload on screen forever (a
+  // frozen chip). Show the last good data for a few failures, then the
+  // `basalt unreachable` placeholder — never stale data, never unmount.
+  // A reachable backend reporting a dead engine is NOT a query error — it
+  // already renders "basalt unreachable" via `unreachable` below.
+  if (isError && (!data || errorUpdateCount >= STALE_AFTER_ERRORS)) {
+    return jsx(Tip, {
+      label: t('unreachableTip'),
+      children: jsx('span', { className: chipClass, children: t('unreachable') }),
+    })
+  }
   const d = data.detail || {}
   const slots = Array.isArray(d.slots) ? d.slots : []
   const errors = Array.isArray(d.errors) ? d.errors : []

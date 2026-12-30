@@ -34,6 +34,7 @@ import json
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 try:
@@ -141,12 +142,19 @@ def fetch_engine(base_url: str, ttl_ms: int = 300) -> dict:
         if cached is not None and _cache["base_url"] == base_url and now - _cache["at"] < ttl:
             return cached
     out: dict[str, Any] = {"base_url": base_url, "at": time.time(), "errors": []}
-    for key, path in (("status", "/status"), ("v1_status", "/v1/status"), ("slots", "/slots")):
-        try:
-            out[key] = _get_json(base_url + path)
-        except Exception as exc:
-            out[key] = [] if key == "slots" else {}
-            out["errors"].append(f"{path}: {type(exc).__name__}: {exc}")
+    # Probe concurrently: sequentially, a restarting engine costs up to
+    # 3 × _TIMEOUT_S before the chip could show the engine again. Results
+    # are collected in the fixed endpoint order below, so `errors` and
+    # the payload shape are unchanged.
+    endpoints = (("status", "/status"), ("v1_status", "/v1/status"), ("slots", "/slots"))
+    with ThreadPoolExecutor(max_workers=len(endpoints)) as pool:
+        futures = {key: pool.submit(_get_json, base_url + path) for key, path in endpoints}
+        for key, path in endpoints:
+            try:
+                out[key] = futures[key].result()
+            except Exception as exc:
+                out[key] = [] if key == "slots" else {}
+                out["errors"].append(f"{path}: {type(exc).__name__}: {exc}")
     with _cache_lock:
         _cache["at"] = now
         _cache["base_url"] = base_url

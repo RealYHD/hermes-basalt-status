@@ -39,7 +39,7 @@ exactly as before.
 | Requests waiting for a slot | `… · 1 queued` |
 | Model loading (sleep / auto-load) | `waking model` (toggle: `show_waking`) |
 | Engine cannot be read | `basalt unreachable` |
-| Plugin not enabled for the focused agent's profile | chip hides (no frozen stale state) |
+| Plugin not enabled for the focused agent's profile | `basalt unreachable` (keeps polling; returns when enabled) |
 
 The hover tooltip carries the detail: per-slot state, tok/s, generated / max
 tokens (or prefill progress while prefilling), context usage, plus queue
@@ -72,9 +72,11 @@ Two halves ship in one repository and are linked by the plugin id `basalt-status
 - The **dashboard backend** reads Basalt's three status endpoints on every
   poll (de-duplicated by a short TTL cache) and answers with the per-slot
   readout. Pure and stateless: no registry, no learned state, no clock.
-- The **desktop half** is a dumb renderer: it polls once per second, always,
-  and draws whatever the backend says. It never touches the transcript, never
-  edits Hermes source, and hides itself on any error.
+- The **desktop half** is a dumb renderer: it polls once per second, always
+  (including after errors and in the background), and draws whatever the
+  backend says. It never touches the transcript, never edits Hermes source,
+  and shows `basalt unreachable` instead of stale data while its backend is
+  down, so it comes back on its own when the backend/engine returns.
 
 ## Install
 
@@ -209,9 +211,11 @@ prompt cache doing its job.
   does not, check that the plugin is enabled on the gateway side and that the
   desktop half was reloaded. The host scopes plugin REST calls to the *focused
   agent's* profile, so a profile without the plugin in `plugins.enabled` makes
-  the chip's polls fail — after ~3 consecutive failures the chip hides rather
-  than freezing on its last known state. Enable the plugin on that profile if
-  you want the chip to keep showing there.
+  the chip's polls fail — after ~3 consecutive failures the chip shows
+  `basalt unreachable` (never stale data) instead of hiding. Polling keeps
+  running, so the chip returns on its own once the backend is reachable again
+  (e.g. after a Basalt/gateway restart). Enable the plugin on that profile if
+  you want live state there.
 - Basalt releases roughly weekly with breaking flag changes; this plugin reads
   only stable status endpoints (`/status`, `/v1/status`, `/slots`).
 
