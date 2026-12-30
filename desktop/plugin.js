@@ -116,6 +116,18 @@ function buildTip(d) {
   return parts.join(' · ')
 }
 
+// A 401/403 from the gateway means the client's session cookie is gone
+// (expired access token; silent re-login did not complete) — the backend
+// was never reached, so this is NOT a dead engine. `ctx.rest` throws an
+// Error carrying `statusCode` (api-transport.ts), with the status also
+// leading its message; accept either shape.
+function isAuthError(error) {
+  if (!error) return false
+  if (error.statusCode === 401 || error.statusCode === 403) return true
+  const msg = String(error.message || error)
+  return /^(401|403)\b/.test(msg) || msg.includes('"reason":"no_cookie"') || msg.includes('unauthenticated')
+}
+
 function StatusChip({ rest }) {
   const t = usePluginI18n(ID)
   const chipClass = cn(
@@ -126,7 +138,7 @@ function StatusChip({ rest }) {
   // Persistent monitor: poll always. The backend de-duplicates engine reads,
   // so idle polling is not a load on the engine. The readout is engine-wide,
   // not per-session — one query serves every focused session and every tab.
-  const { data, isError, errorUpdateCount } = useQuery({
+  const { data, isError, error, errorUpdateCount } = useQuery({
     queryKey: [ID, 'engine-state'],
     queryFn: () => rest('/state'),
     enabled: true,
@@ -154,6 +166,15 @@ function StatusChip({ rest }) {
   // A reachable backend reporting a dead engine is NOT a query error — it
   // already renders "basalt unreachable" via `unreachable` below.
   if (isError && (!data || errorUpdateCount >= STALE_AFTER_ERRORS)) {
+    // Auth expiry is the common false alarm: every API call 401s, so the
+    // backend never ran. Say so on the chip and point at the fix on hover,
+    // instead of blaming Basalt. Polling continues either way.
+    if (isAuthError(error)) {
+      return jsx(Tip, {
+        label: t('signInTip'),
+        children: jsx('span', { className: chipClass, children: t('signInRequired') }),
+      })
+    }
     return jsx(Tip, {
       label: t('unreachableTip'),
       children: jsx('span', { className: chipClass, children: t('unreachable') }),
@@ -197,7 +218,9 @@ export default {
         queuedTail: (n) => `${n} queued`,
         slotsReady: ({ ready, total }) => `${ready}/${total} local slots ready`,
         unreachable: 'basalt unreachable',
-        unreachableTip: 'The Basalt Status backend could not read the engine.',
+        unreachableTip: 'The Basalt Status backend could not read the engine (Basalt may be restarting). Polling continues — the chip recovers on its own.',
+        signInRequired: 'sign in required',
+        signInTip: 'Your gateway session expired and silent sign-in did not complete, so the backend was never reached — this is not Basalt. Sign in again (Settings → Gateway, or reload the browser tab and sign in) and the chip resumes polling automatically.',
       },
     })
 
