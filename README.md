@@ -39,6 +39,7 @@ exactly as before.
 | Requests waiting for a slot | `… · 1 queued` |
 | Model loading (sleep / auto-load) | `waking model` (toggle: `show_waking`) |
 | Engine cannot be read | `basalt unreachable` |
+| Gateway session expired (silent sign-in failed) | `sign in required` (hover for the sign-in hint) |
 | Plugin not enabled for the focused agent's profile | `basalt unreachable` (keeps polling; returns when enabled) |
 
 The hover tooltip carries the detail: per-slot state, tok/s, generated / max

@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Auth expiry no longer masquerades as a dead engine.** When the
+  gateway session cookie expires and silent re-login fails, every poll
+  401s and the backend is never reached — yet the chip said
+  `basalt unreachable`. It now shows `sign in required`, and hovering
+  explains that silent sign-in did not complete and to sign in again
+  (Settings → Gateway, or reload the tab). Polling continues, so the
+  chip recovers on its own once the session is back. The genuine
+  engine-unreachable tooltip now also says polling continues.
+
 - **The chip now comes back after a Basalt/gateway restart.** TanStack
   Query pauses `refetchInterval` after an error unless
   `continueRefetchIntervalOnError` is set, so one failed poll stopped
