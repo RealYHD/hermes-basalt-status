@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The chip now comes back after a Basalt/gateway restart.** TanStack
+  Query pauses `refetchInterval` after an error unless
+  `continueRefetchIntervalOnError` is set, so one failed poll stopped
+  polling forever. The chip now keeps polling every second (including in
+  the background), shows the last good data for a few failures, then
+  `basalt unreachable` — never stale data, never unmounting — and
+  recovers on its own when the backend returns. The backend also probes
+  `/status`, `/v1/status` and `/slots` concurrently instead of
+  sequentially, so a restarting engine is detected in one timeout
+  (~2 s) instead of up to three (~6 s).
+
 ## [0.6.1] - 2026-12-27
 
 ### Fixed

@@ -9,6 +9,7 @@ logic and the route shapes — no network required.
 from __future__ import annotations
 
 import importlib.util
+import time
 import unittest
 from pathlib import Path
 
@@ -248,6 +249,48 @@ class EngineStatePayloadTests(unittest.TestCase):
         self.assertNotIn("cause", detail)
         self.assertNotIn("attributed", result)
         self.assertNotIn("elapsed_ms", result)
+
+
+class FetchEngineTests(unittest.TestCase):
+    """``fetch_engine`` probes concurrently and fails open per endpoint."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.api = load_api()
+
+    def setUp(self):
+        self._orig_get = self.api._get_json
+        self.api._cache["data"] = None
+
+    def tearDown(self):
+        self.api._get_json = self._orig_get
+        self.api._cache["data"] = None
+
+    def test_probes_run_concurrently(self):
+        # 0.3 s × 3 sequentially would take ~0.9 s; concurrent must be ~0.3 s.
+        def slow(url):
+            time.sleep(0.3)
+            return {"url": url}
+
+        self.api._get_json = slow
+        start = time.monotonic()
+        out = self.api.fetch_engine("http://127.0.0.1:11434", ttl_ms=0)
+        self.assertLess(time.monotonic() - start, 0.7)
+        self.assertEqual(out["status"], {"url": "http://127.0.0.1:11434/status"})
+        self.assertEqual(out["errors"], [])
+
+    def test_one_dead_endpoint_does_not_blank_the_rest(self):
+        def flaky(url):
+            if url.endswith("/slots"):
+                raise ConnectionError("refused")
+            return {"url": url}
+
+        self.api._get_json = flaky
+        out = self.api.fetch_engine("http://127.0.0.1:11434", ttl_ms=0)
+        self.assertEqual(out["slots"], [])
+        self.assertEqual(out["status"], {"url": "http://127.0.0.1:11434/status"})
+        self.assertEqual(len(out["errors"]), 1)
+        self.assertIn("/slots", out["errors"][0])
 
 
 class RouterTests(unittest.TestCase):
